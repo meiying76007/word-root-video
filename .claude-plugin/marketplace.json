@@ -1,0 +1,14 @@
+{
+  "name": "word-root-video",
+  "description": "英语词根讲解动画的制作 skill 及其渲染引擎。",
+  "owner": {
+    "name": "meiying76007"
+  },
+  "plugins": [
+    {
+      "name": "word-root-video",
+      "source": "./",
+      "description": "英语词根讲解动画的制作 skill：从一个词根到一条带配音的 1080p 视频。"
+    }
+  ]
+}

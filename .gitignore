@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.DS_Store
+# 各期工程的生成物
+audio/
+output/
+narration.wav
+timeline.js
+subtitles.srt
+/demo*/

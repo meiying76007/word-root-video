@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<title>词根讲解动画</title>
+<style>
+  html,body{margin:0;background:#111;overflow:hidden;height:100%}
+  #stage{display:block;width:100vw;height:100vh;background:#f8f5ee}
+  #meas{position:absolute;width:0;height:0;overflow:hidden}
+</style>
+<svg id="stage" viewBox="0 0 1280 720" preserveAspectRatio="xMidYMid meet"></svg>
+<svg id="meas"></svg>
+<script src="timeline.js"></script>
+<script src="helpers.js"></script>
+<script src="episode.js"></script>
+<script src="scenes.js"></script>
+<script>
+/* 本期内容在 episode.js（ROOT、WORDS）、scenes.js（SCENES）、timeline.js（由 build_audio.py 生成） */
+const ORDER=Object.keys(WORDS);
+const RANK={intro:0,pre:1,root:2,card:3,phrase:4,phrase2:5,deriv:6,sum:0};
+/* 字体按系统依次回退：macOS → Windows → Linux。各系统字形略有差异，版式不受影响 */
+const LAT=`'Avenir Next','Poppins','Montserrat','Segoe UI','Helvetica Neue',Arial,'PingFang SC','Microsoft YaHei','Noto Sans CJK SC',sans-serif`;
+const CJK=`'PingFang SC','Microsoft YaHei','Noto Sans CJK SC','Noto Sans SC','Source Han Sans SC','Source Han Sans CN','WenQuanYi Micro Hei','Avenir Next',sans-serif`;
+
+/* ========= 时间线预处理 ========= */
+const TL=window.TL, DUR=window.DURATION;
+const SECS=[]; const RUNS=[];
+TL.forEach((s,i)=>{
+  let sec=SECS[SECS.length-1];
+  if(!sec||sec.sec!==s.sec){sec={sec:s.sec,s0:i?s.start-0.42:0,s1:DUR+1,segs:[],first:{}};if(SECS.length)SECS[SECS.length-1].s1=sec.s0;SECS.push(sec);}
+  sec.segs.push(s); if(!(s.stage in sec.first))sec.first[s.stage]=s.start-0.12;
+  let run=RUNS[RUNS.length-1];
+  if(!run||run.scene!==s.scene||run.sec!==s.sec){run={scene:s.scene,sec:s.sec,start:sec.segs.length===1?sec.s0:s.start-0.15,st:[]};RUNS.push(run);}
+  run.st.push(s.start);
+});
+function stageTime(sec,rank){let t=1e9;for(const k in sec.first)if(RANK[k]>=rank)t=Math.min(t,sec.first[k]);return t;}
+
+/* ========= 文本 ========= */
+const mctx=document.createElement('canvas').getContext('2d');
+function tw(txt,size,weight=800,fam=LAT){mctx.font=`${weight} ${size}px ${fam}`;return mctx.measureText(txt).width;}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;');}
+function T(x,y,txt,size,fill,o={}){return `<text x="${x}" y="${y}" font-size="${size}" font-weight="${o.w||800}" font-family="${o.f||LAT}" fill="${fill}" text-anchor="${o.a||'start'}" ${o.x||''}>${txt}</text>`;}
+function partsSpan(parts){return parts.map(([s,r])=>`<tspan fill="${r?OR:NAVY}">${s}</tspan>`).join('');}
+function hiRoot(s){return esc(s).replace(ROOT.re,`<tspan fill="${OR}">$1</tspan>`);}
+function subSpans(s){return esc(s).split(/[{}]/).map((p,i)=>i%2?`<tspan fill="${OR}" font-family="${LAT}">${p}</tspan>`:p).join('');}
+function G(op,dy,inner){return op<=0.001?'':`<g opacity="${op.toFixed(3)}" transform="translate(0 ${dy.toFixed(1)})">${inner}</g>`;}
+function appear(t,t0,d=0.38){const k=ease((t-t0)/d);return [k,(1-k)*14];}
+
+/* ========= 画面 ========= */
+function header(w){
+  const word=w.parts.map(p=>p[0]).join(''), ww=tw(word,62), x=64, mx=x+ww+20;
+  const mw=tw(w.mean,22,700,CJK);
+  return T(x,98,partsSpan(w.parts),62,NAVY)
+    +T(mx,66,w.ipa,19,'#8a8f9c',{w:500,f:`'Lucida Grande','Segoe UI','DejaVu Sans','Arial Unicode MS',Arial,sans-serif`})
+    +`<rect x="${mx-3}" y="84" width="${mw+6}" height="13" fill="${YEL}" opacity=".85"/>`
+    +T(mx,97,esc(w.mean),22,NAVY,{w:700,f:CJK})
+    +`<line x1="60" y1="118" x2="${mx+mw+14}" y2="118" stroke="${NAVY}" stroke-width="2.5"/>`;
+}
+function leftPanel(w,sec,t){
+  let o='';
+  const tRoot=stageTime(sec,2), tCard=stageTime(sec,3), tPh=sec.first.phrase??1e9, tPh2=sec.first.phrase2??1e9, tDer=sec.first.deriv??1e9;
+  const outA=1-ease((t-tCard+0.25)/0.25), outB=1-ease((t-tDer+0.25)/0.25);
+  // 拆解
+  if(outA>0){
+    const [a,d]=appear(t,sec.first.pre??sec.s0), pw=tw(w.pre[0],66);
+    const c1=w.swap?OR:NAVY,c2=w.swap?NAVY:OR;let g=T(120,340,w.pre[0],66,c1)+T(120+pw/2,378,w.pre[1],23,c1,{w:700,f:CJK,a:'middle'});
+    const [a2,d2]=appear(t,tRoot), rx=120+pw+56, rw=tw(w.root[0],66);
+    g+=G(a2,d2,T(rx-38,334,'+',40,'#b9bdc9',{w:500})+T(rx,340,w.root[0],66,c2)+T(rx+rw/2,378,w.root[1],23,c2,{w:700,f:CJK,a:'middle'}));
+    o+=G(a*outA,d,g);
+  }
+  // 公式卡
+  if(t>tCard-0.2&&outB>0){
+    const [a,d]=appear(t,tCard), word=w.parts.map(p=>p[0]).join('');
+    const eqW=tw(word+' = ',31)+tw(w.eq,31,800,CJK), sub=`${w.pre[0]} ${w.pre[1]} + ${w.root[0]} ${w.root[1]}`;
+    const cw=Math.max(eqW,tw(sub,19,600,CJK))+56;
+    let g=`<rect x="64" y="256" width="${cw}" height="108" rx="10" fill="#fff" stroke="${NAVY}" stroke-width="3"/>`
+      +`<rect x="80" y="250" width="44" height="11" rx="2" fill="${YEL}"/>`
+      +T(64+cw/2,304,`${partsSpan(w.parts)}<tspan fill="${NAVY}"> = </tspan><tspan font-family="${CJK}">${w.eq}</tspan>`,31,NAVY,{a:'middle'})
+      +T(64+cw/2,334,sub,19,'#9aa0b4',{w:600,f:CJK,a:'middle'})
+      +`<line x1="84" y1="348" x2="${64+cw-20}" y2="348" stroke="${OR}" stroke-width="2.5"/>`;
+    o+=G(a*outB,d,g);
+    [[w.phrase,tPh,392],[w.phrase2,tPh2,474]].forEach(([p,tp,y])=>{
+      if(!p||t<tp-0.1)return; const [a,d]=appear(t,tp), pw=Math.max(tw(p[0],24),tw(p[1],16,600,CJK))+44;
+      o+=G(a*outB,d,`<rect x="84" y="${y}" width="${pw}" height="66" rx="12" fill="#e7ebf6"/>`
+        +T(84+pw/2,y+30,hiRoot(p[0]),24,NAVY,{a:'middle'})+T(84+pw/2,y+53,p[1],16,'#6d7388',{w:600,f:CJK,a:'middle'}));
+    });
+  }
+  // 派生词
+  if(w.deriv&&t>tDer-0.1){
+    const [a,d]=appear(t,tDer), dv=w.deriv, word=dv.parts.map(p=>p[0]).join('');
+    const mw=tw(dv.mean,22,700,CJK), cw=Math.max(tw(word,54),mw,tw(dv.note,17,700,CJK))+70;
+    o+=G(a,d,`<rect x="64" y="248" width="${cw}" height="168" rx="12" fill="#cfe9e6" stroke="${NAVY}" stroke-width="3"/>`
+      +`<rect x="80" y="236" width="70" height="26" rx="4" fill="${YEL}" stroke="${NAVY}" stroke-width="2"/>`+T(115,255,'派生词',15,NAVY,{w:700,f:CJK,a:'middle'})
+      +T(64+cw/2,322,partsSpan(dv.parts),54,NAVY,{a:'middle'})
+      +`<rect x="${64+cw/2-mw/2-4}" y="349" width="${mw+8}" height="13" fill="${YEL}" opacity=".9"/>`
+      +T(64+cw/2,362,dv.mean,22,NAVY,{w:700,f:CJK,a:'middle'})
+      +T(64+cw/2,394,dv.note,17,OR,{w:700,f:CJK,a:'middle'}));
+  }
+  return o;
+}
+function sceneLayer(t,cx,cy){
+  let ri=0; for(let i=0;i<RUNS.length;i++)if(RUNS[i].start<=t)ri=i;
+  const draw=(r,op)=>{
+    const sc=SCENES[r.scene]||COMMON_SCENES[r.scene];if(op<=0.001||!sc)return'';
+    const lt=Math.max(0,t-r.start), st=r.st.map(s=>t-s); let k=0; st.forEach((v,i)=>{if(v>=0)k=i;});
+    return `<g opacity="${op.toFixed(3)}" transform="translate(${cx} ${cy})"><ellipse rx="318" ry="236" fill="url(#blob-${sc.tone||'warm'})"/>${sc.draw({lt,st,k,t})}</g>`;
+  };
+  const r=RUNS[ri], k=ease((t-r.start)/0.32), p=RUNS[ri-1];
+  return (p&&p.sec===r.sec&&k<1?draw(p,1-k):'')+draw(r,k);
+}
+function summary(sec,t){
+  let o='';
+  const [a,d]=appear(t,sec.s0+0.1);
+  o+=G(a,d,T(640,112,`<tspan fill="${OR}">${ROOT.name}</tspan><tspan fill="${NAVY}" font-family="${CJK}"> = ${ROOT.mean}</tspan>`,70,NAVY,{a:'middle'})
+    +`<line x1="470" y1="134" x2="810" y2="134" stroke="${NAVY}" stroke-width="3"/>`);
+  const s1=sec.segs[1], s2=sec.segs[2], s3=sec.segs[3], half=Math.ceil(ORDER.length/2), step=384/half;
+  ORDER.forEach((id,i)=>{
+    const w=WORDS[id], col=i<half?0:1, row=i-col*half, per=col?ORDER.length-half:half, sg=col?s2:s1;
+    const t0=sg.start+(sg.end-sg.start)*row/per-0.05, [a,d]=appear(t,t0,0.3);
+    const x=150+col*520, y=190+row*step, bh=step-18, hot=t>=t0&&t<t0+(sg.end-sg.start)/per+0.1;
+    o+=G(a,d,`<rect x="${x}" y="${y}" width="460" height="${bh}" rx="14" fill="${hot?'#fff3d6':'#fff'}" stroke="${hot?OR:NAVY}" stroke-width="${hot?4:2.5}"/>`
+      +`<circle cx="${x+40}" cy="${y+bh/2}" r="19" fill="${NAVY}"/>`+T(x+40,y+bh/2+8,i+1,22,'#fff',{a:'middle'})
+      +T(x+76,y+bh/2+11,partsSpan(w.parts),34,NAVY)+T(x+438,y+bh/2+9,w.eq,21,'#565d75',{w:700,f:CJK,a:'end'}));
+  });
+  const [a3,d3]=appear(t,s3.start);
+  o+=G(a3,d3,`<rect x="465" y="578" width="350" height="46" rx="23" fill="${OR}"/>`+T(640,609,`一个词根 · ${ORDER.length} 个单词`,23,'#fff',{w:700,f:CJK,a:'middle'}));
+  return o;
+}
+const DEFS=`<defs>
+<radialGradient id="blob-warm"><stop offset=".45" stop-color="#fbe6c6"/><stop offset="1" stop-color="#fbe6c6" stop-opacity="0"/></radialGradient>
+<radialGradient id="blob-blue"><stop offset=".45" stop-color="#d9e8f8"/><stop offset="1" stop-color="#d9e8f8" stop-opacity="0"/></radialGradient>
+<radialGradient id="blob-green"><stop offset=".45" stop-color="#e0efd6"/><stop offset="1" stop-color="#e0efd6" stop-opacity="0"/></radialGradient>
+<radialGradient id="blob-grey"><stop offset=".45" stop-color="#e3e6ee"/><stop offset="1" stop-color="#e3e6ee" stop-opacity="0"/></radialGradient>
+<radialGradient id="blob-night"><stop offset=".55" stop-color="#171c3f"/><stop offset=".8" stop-color="#2b3160" stop-opacity=".75"/><stop offset="1" stop-color="#8f94b8" stop-opacity="0"/></radialGradient>
+<radialGradient id="vig"><stop offset=".6" stop-color="#f8f5ee" stop-opacity="0"/><stop offset="1" stop-color="#e9e2d2" stop-opacity=".55"/></radialGradient>
+</defs>`;
+const stage=document.getElementById('stage');
+/* 自检：脚本里引用的单词、阶段、场景必须都存在，render.py 会读取这个列表并中止 */
+window.EPISODE_ERRORS=[];
+TL.forEach((s,i)=>{
+  if(!(s.stage in RANK))EPISODE_ERRORS.push(`第${i+1}句：未知阶段 ${s.stage}`);
+  if(s.sec!=='root'&&s.sec!=='summary'&&!WORDS[s.sec])EPISODE_ERRORS.push(`第${i+1}句：episode.js 里没有单词 ${s.sec}`);
+  if(s.sec!=='summary'&&!SCENES[s.scene]&&!COMMON_SCENES[s.scene])EPISODE_ERRORS.push(`第${i+1}句：scenes.js 里没有场景 ${s.scene}`);
+  const w=WORDS[s.sec];if(w&&['phrase','phrase2','deriv'].includes(s.stage)&&!w[s.stage])EPISODE_ERRORS.push(`第${i+1}句：${s.sec} 缺少 ${s.stage} 字段`);
+});
+{const sm=SECS.find(x=>x.sec==='summary');if(sm&&sm.segs.length!==4)EPISODE_ERRORS.push('summary 段必须正好 4 句：总起、前一半单词、后一半单词、收尾');}
+document.title=`词根 ${ROOT.name} · 一个词根记 ${ORDER.length} 个单词`;
+function frame(t){
+  t=Math.max(0,Math.min(DUR,t));
+  let sec=SECS[0]; for(const s of SECS)if(s.s0<=t)sec=s;
+  const fade=Math.min(ease((t-sec.s0)/0.3),sec.s1>DUR?1:ease((sec.s1-t)/0.24));
+  let body='';
+  if(sec.sec==='root'){
+    const [a,d]=appear(t,0.1,0.5), rw0=tw(ROOT.name,84), bw=22+40*ROOT.mean.length, tx=600-(bw+14)/2;
+    body+=G(a,d,T(tx,112,ROOT.name,84,OR,{a:'middle'})+`<rect x="${tx+rw0/2+14}" y="62" width="${bw}" height="58" rx="10" fill="${YEL}"/>`+T(tx+rw0/2+14+bw/2,106,ROOT.mean,40,NAVY,{w:700,f:CJK,a:'middle'}))
+      +sceneLayer(t,640,380);
+  }else if(sec.sec==='summary'){ body+=summary(sec,t); }
+  else{ const w=WORDS[sec.sec]; body+=header(w)+leftPanel(w,sec,t)+sceneLayer(t,905,372); }
+  // 字幕
+  let sub='';
+  for(const s of TL){ if(t>=s.start-0.06&&t<s.end+0.2){
+    const a=Math.min(ease((t-s.start+0.06)/0.14),1);
+    sub=`<g opacity="${a.toFixed(3)}">`+T(640,672,subSpans(s.text),30,INK,{w:700,f:CJK,a:'middle',x:'paint-order="stroke" stroke="#f8f5ee" stroke-width="6" stroke-linejoin="round"'})+`</g>`; } }
+  const prog=`<rect x="0" y="714" width="${(1280*t/DUR).toFixed(1)}" height="6" fill="${OR}" opacity=".85"/>`;
+  stage.innerHTML=DEFS+`<rect width="1280" height="720" fill="#f8f5ee"/><rect width="1280" height="720" fill="url(#vig)"/>`
+    +`<g opacity="${fade.toFixed(3)}">${body}</g>`+sub+prog;
+}
+window.renderAt=async t=>frame(t);
+const q=new URLSearchParams(location.search);
+(document.fonts?document.fonts.ready:Promise.resolve()).then(()=>{
+  if(q.has('t'))frame(+q.get('t')||0);
+  else if(q.has('export'))frame(0);
+  else{ // 预览：带配音播放，点击暂停/继续
+    const au=new Audio('narration.wav'); let t0=performance.now(),playing=false;
+    const loop=()=>{frame(playing?au.currentTime:((performance.now()-t0)/1000)%DUR);requestAnimationFrame(loop);};
+    addEventListener('click',()=>{if(au.paused){au.play();playing=true;}else au.pause();});
+    loop();
+  }
+});
+</script>
+</html>

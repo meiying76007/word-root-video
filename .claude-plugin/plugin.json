@@ -1,0 +1,10 @@
+{
+  "name": "word-root-video",
+  "description": "制作“一个词根记一串单词”的英语词根讲解动画：选词、写旁白、配音、画插画、渲染 1080p 成片的全流程 skill，自带渲染引擎和三期完整示例。",
+  "version": "1.0.0",
+  "author": { "name": "meiying76007" },
+  "homepage": "https://github.com/meiying76007/word-root-video",
+  "repository": "https://github.com/meiying76007/word-root-video",
+  "license": "MIT",
+  "keywords": ["video", "animation", "english", "vocabulary", "education", "tts"]
+}
